@@ -32,8 +32,6 @@ android {
         targetSdk = 36
         versionCode = 5
         versionName = "1.1.0"
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -49,7 +47,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 额外 keep 规则放在 src/main/keepRules/rules.keep（AGP 自动合并）
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("release")
         }
     }
@@ -78,10 +77,10 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.ui)
     implementation("androidx.core:core-splashscreen:1.0.1")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0-alpha11")
-    
+
     // MIUIX Dependencies
     // 0.9.5 起：miuix-icons 被 miuix-icons-symbol 取代；材质效果（edgeStroke 等）移入 miuix-material；
     // miuix-glass 是 OS4 玻璃材质的官方移植（GlassNavigationBar 等）
@@ -94,14 +93,4 @@ dependencies {
 
     // libsu for Root
     implementation("com.github.topjohnwu.libsu:core:6.0.0")
-
-    // InteractiveHighlight.kt 的 @Language(AGSL) 注解
-    implementation("org.jetbrains:annotations:26.0.2-1")
-
-
-
-
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
 }

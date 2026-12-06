@@ -43,6 +43,7 @@
 - 变更：底部栏固定为液态玻璃形态，移除标准栏 / 悬浮胶囊两套形态及「显示底栏」「使用悬浮底栏」「悬浮底栏样式」「悬浮底栏位置」设置项，外观设置只保留主题
 - 修复：底栏页签切换时小胶囊指示器抽搐——按下态与选中高亮共用同一指示器，松手瞬间先退回旧页签再滑向新页签
 - 工程：MIUIX 升级至 0.9.5-rc04（改从 Maven Central 拉取，`miuix-icons` → `miuix-icons-symbol`，新增 `miuix-material` / `miuix-glass`），删除自研 `FloatingBottomBar` 与 `liquid/` RuntimeShader 组件
+- 工程：清理死代码与模板残留——删除无引用的 `IAdbManager` 反射 stub、`PrivilegeLevel`，移除未使用的 `material3` / 测试依赖、备份规则等模板资源，`executeShellCommand` 等接口去掉从未用到的 `context` 参数
 
 ### 1.1.0
 

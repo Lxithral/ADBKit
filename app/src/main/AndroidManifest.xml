@@ -42,26 +42,6 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
 
-        <!-- 桌面小部件。必须对桌面导出，所以它只负责绘制；
-             点按交给下面未导出的 receiver，避免其他应用伪造切换。 -->
-        <receiver
-            android:name=".quick.SwitchesWidget"
-            android:exported="true"
-            android:label="@string/widget_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <!-- 受保护的系统广播，语言变化时重绘文字。 -->
-                <action android:name="android.intent.action.LOCALE_CHANGED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_switches" />
-        </receiver>
-
-        <receiver
-            android:name=".quick.WidgetToggleReceiver"
-            android:exported="false" />
-
         <service
             android:name=".tile.UsbDebuggingTile"
             android:icon="@drawable/tile_ic_usb_debugging"

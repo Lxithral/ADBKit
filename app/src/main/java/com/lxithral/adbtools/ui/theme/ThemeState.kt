@@ -71,7 +71,3 @@ object ThemeState {
         else -> isSystemInDarkTheme()
     }
 }
-
-/** 顶层深色判定（液态玻璃底栏等组件使用） */
-@Composable
-fun isInDarkTheme(): Boolean = ThemeState.isInDarkTheme()

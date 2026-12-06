@@ -11,22 +11,22 @@ object WirelessDebugging {
 
     private const val TAG = "WirelessDebuggingFeature"
 
-    fun getEnabled(context: Context): Boolean {
+    fun getEnabled(): Boolean {
         val command = "settings get global adb_wifi_enabled"
-        val result = executeShellCommand(command, context).trim()
+        val result = executeShellCommand(command).trim()
         if (result == "1") return true
 
         // 兜底：检查端口属性（无需 Root）
-        val isActive = getPort(context).isNotEmpty()
+        val isActive = getPort().isNotEmpty()
 
         Log.d(TAG, "getEnabled: settings=$result, isActive=$isActive")
         return isActive
     }
 
-    fun setEnabled(context: Context, value: Boolean) {
+    fun setEnabled(value: Boolean) {
         val state = if (value) 1 else 0
-        executeShellCommand("settings put --user current global adb_wifi_enabled $state", context)
-        executeShellCommand("settings put secure adb_wifi_enabled $state", context)
+        executeShellCommand("settings put --user current global adb_wifi_enabled $state")
+        executeShellCommand("settings put secure adb_wifi_enabled $state")
         Log.d(TAG, "setEnabled: $value")
     }
 
@@ -36,7 +36,7 @@ object WirelessDebugging {
      * - Android 17+/HyperOS 实测（23013RK75C）：该属性不再写入，端口只出现在
      *   `dumpsys adb` 的 `adb_wifi{ tls_port=… }` 里（需要 root，普通 app 无 DUMP 权限）。
      */
-    fun getPort(context: Context): String {
+    fun getPort(): String {
         for (prop in listOf("service.adb.tls.port", "service.adb.tcp.port")) {
             val value = Shell.cmd("getprop $prop").exec().out.firstOrNull()?.trim()
             if (!value.isNullOrEmpty() && value != "0" && value != "-1") return value

@@ -87,7 +87,7 @@ fun AdbScreen(viewModel: AdbViewModel) {
             ) { page ->
                 when (page) {
                     0 -> HomeContent(viewModel, padding, scrollBehavior, backdrop)
-                    1 -> SettingsContent(viewModel, padding, scrollBehavior, backdrop)
+                    1 -> SettingsContent(padding, scrollBehavior, backdrop)
                 }
             }
         }
@@ -376,7 +376,6 @@ fun HomeContent(
 
 @Composable
 fun SettingsContent(
-    viewModel: AdbViewModel,
     padding: PaddingValues,
     scrollBehavior: ScrollBehavior,
     backdrop: Backdrop?,

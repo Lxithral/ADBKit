@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -169,11 +168,8 @@ class FairMemoryReceiver private constructor() : IBinder.DeathRecipient {
                     addAction(ACTION_KILL)
                 }
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    context.registerReceiver(mReceiver, filter, null, mHandler, Context.RECEIVER_EXPORTED)
-                } else {
-                    context.registerReceiver(mReceiver, filter, null, mHandler)
-                }
+                // minSdk 33，直接使用带 RECEIVER_EXPORTED 的重载（广播由系统发出，需导出才能接收）
+                context.registerReceiver(mReceiver, filter, null, mHandler, Context.RECEIVER_EXPORTED)
 
                 mInitialized = true
                 Log.d(TAG, "FairMemoryReceiver initialized (registered for TRIM and KILL)")

@@ -14,7 +14,7 @@ import com.lxithral.adbtools.logic.FixedAdbPort
 import com.lxithral.adbtools.logic.WirelessDebugging
 import com.lxithral.adbtools.logic.executeShellCommand
 import com.lxithral.adbtools.memory.FairMemoryReceiver
-import com.lxithral.adbtools.quick.SwitchesWidget
+
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,8 +25,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-
-/** 保存过的目标设备（手机作为 adb 客户端一键连接用） */
 
 class AdbViewModel(application: Application) : AndroidViewModel(application), FairMemoryReceiver.MemoryCleaner {
 
@@ -105,20 +103,19 @@ class AdbViewModel(application: Application) : AndroidViewModel(application), Fa
             "echo \"$(settings get global development_settings_enabled)\" && " +
             "echo \"$(getprop persist.security.adbinstall)\" && " +
             "echo \"$(getprop persist.security.adbinput)\" && " +
-            "echo \"$(getprop service.adb.tls.port)\"",
-            context
+            "echo \"$(getprop service.adb.tls.port)\""
         ).lines()
 
         wirelessAdbEnabled = batchResult.getOrElse(0) { "" }.trim() == "1" ||
-            WirelessDebugging.getEnabled(context)
+            WirelessDebugging.getEnabled()
         usbAdbEnabled = batchResult.getOrElse(1) { "" }.trim() == "1"
         developerOptionsEnabled = batchResult.getOrElse(2) { "" }.trim() == "1"
         usbInstallEnabled = batchResult.getOrElse(3) { "" }.trim() == "1"
         usbSecurityEnabled = batchResult.getOrElse(4) { "" }.trim() == "1"
         // 固定端口走 logic 层单独读取（getprop 全局可读，无 Root 也能正确显示）
-        fixedPortEnabled = FixedAdbPort.getEnabled(context)
+        fixedPortEnabled = FixedAdbPort.getEnabled()
         fixedPortValue = if (fixedPortEnabled) {
-            val p = FixedAdbPort.getPort(context)
+            val p = FixedAdbPort.getPort()
             sharedPrefs.edit().putInt(KEY_FIXED_PORT, p).apply()
             p
         } else {
@@ -128,7 +125,7 @@ class AdbViewModel(application: Application) : AndroidViewModel(application), Fa
         rootGranted = Shell.isAppGrantedRoot() == true
         ipAddress = WirelessDebugging.getAddress(context)
         // 批量命令里已带回 service.adb.tls.port；无 Root 时批量命令拿不到，单独补查（属性全局可读）
-        port = batchResult.getOrElse(5) { "" }.trim().ifEmpty { WirelessDebugging.getPort(context) }
+        port = batchResult.getOrElse(5) { "" }.trim().ifEmpty { WirelessDebugging.getPort() }
     }
 
     fun toggleDeveloperOptions(enabled: Boolean) {
@@ -152,22 +149,22 @@ class AdbViewModel(application: Application) : AndroidViewModel(application), Fa
     fun toggleUsbInstall(enabled: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             val context = getApplication<Application>()
-            val isMiui = executeShellCommand("getprop ro.miui.ui.version.name", context).isNotBlank()
+            val isMiui = executeShellCommand("getprop ro.miui.ui.version.name").isNotBlank()
 
             if (isMiui) {
-                val scriptContent = buildMiuioUsbInstallScript(enabled)
+                val scriptContent = buildMiuiUsbInstallScript(enabled)
                 try {
                     val tempFile = File(context.cacheDir, "usb_install.sh")
                     tempFile.writeText(scriptContent)
                     tempFile.setExecutable(true, false)
-                    executeShellCommand("sh ${tempFile.absolutePath}", context)
+                    executeShellCommand("sh ${tempFile.absolutePath}")
                     tempFile.delete()
                 } catch (e: Exception) {
                     Log.e(TAG, "Script execution failed", e)
                 }
             } else {
                 val value = if (enabled) "1" else "0"
-                executeShellCommand("setprop persist.security.adbinstall $value", context)
+                executeShellCommand("setprop persist.security.adbinstall $value")
             }
 
             withContext(Dispatchers.Main) {
@@ -178,7 +175,7 @@ class AdbViewModel(application: Application) : AndroidViewModel(application), Fa
         }
     }
 
-    private fun buildMiuioUsbInstallScript(enable: Boolean): String {
+    private fun buildMiuiUsbInstallScript(enable: Boolean): String {
         val xmlFile = "/data/data/com.miui.securitycenter/shared_prefs/remote_provider_preferences.xml"
         val installValue = if (enable) "true" else "false"
         val interceptValue = if (enable) "false" else "true"
@@ -214,27 +211,23 @@ class AdbViewModel(application: Application) : AndroidViewModel(application), Fa
     private fun executeAction(command: String, label: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val context = getApplication<Application>()
-            executeShellCommand(command, context)
+            executeShellCommand(command)
             withContext(Dispatchers.Main) {
                 Toast.makeText(context, "已发送命令：$label", Toast.LENGTH_SHORT).show()
             }
             delay(200.milliseconds)
             refreshStateSync()
-            // 状态可能已变，同步桌面小部件
-            SwitchesWidget.updateAll(context)
         }
     }
 
     fun toggleWirelessAdb(enabled: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
-            val context = getApplication<Application>()
-            WirelessDebugging.setEnabled(context, enabled)
+            WirelessDebugging.setEnabled(enabled)
             delay(200.milliseconds)
             refreshStateSync()
             // 端口属性由 adbd 稍后写入，补刷一次
             delay(1500)
             refreshStateSync()
-            SwitchesWidget.updateAll(context)
         }
     }
 
@@ -242,7 +235,7 @@ class AdbViewModel(application: Application) : AndroidViewModel(application), Fa
         viewModelScope.launch(Dispatchers.IO) {
             val context = getApplication<Application>()
             val port = sharedPrefs.getInt(KEY_FIXED_PORT, FixedAdbPort.DEFAULT_PORT)
-            val ok = FixedAdbPort.setEnabled(context, enabled, port)
+            val ok = FixedAdbPort.setEnabled(enabled, port)
             withContext(Dispatchers.Main) {
                 Toast.makeText(
                     context,
@@ -265,7 +258,7 @@ class AdbViewModel(application: Application) : AndroidViewModel(application), Fa
         viewModelScope.launch(Dispatchers.IO) {
             val context = getApplication<Application>()
             sharedPrefs.edit().putInt(KEY_FIXED_PORT, port).apply()
-            val ok = if (fixedPortEnabled) FixedAdbPort.setEnabled(context, true, port) else true
+            val ok = if (fixedPortEnabled) FixedAdbPort.setEnabled(true, port) else true
             withContext(Dispatchers.Main) {
                 Toast.makeText(
                     context,
@@ -287,43 +280,17 @@ class AdbViewModel(application: Application) : AndroidViewModel(application), Fa
     override fun onTrim(data: FairMemoryReceiver.MemoryData) {
         Log.d(TAG, "onTrim: type=${data.notifyType}, pss=${data.pss}KB/${data.pssLimit}KB, heap=${data.heapSize}KB/${data.heapCapacity}KB")
 
+        // 缓存目录清理由 FairMemoryReceiver.performDefaultTrim 统一处理，这里只负责刷新状态
         viewModelScope.launch(Dispatchers.IO) {
-            when (data.notifyType) {
-                FairMemoryReceiver.NOTIFY_TYPE_PHYSICAL_MEMORY -> {
-                    val context = getApplication<Application>()
-                    context.cacheDir?.deleteRecursively()
-                }
-                FairMemoryReceiver.NOTIFY_TYPE_JAVA_HEAP -> {
-                    // 依赖系统自动 GC，不手动调用
-                }
-            }
             delay(100)
             refreshStateSync()
         }
     }
 
+    /** 各开关状态都是实时从系统读取的，无需持久化，直接允许被杀 */
     override fun onKill(data: FairMemoryReceiver.MemoryData): Boolean {
-        Log.d(TAG, "onKill: type=${data.notifyType}, saving state...")
-        viewModelScope.launch(Dispatchers.IO) {
-            saveApplicationState(getApplication())
-        }
+        Log.d(TAG, "onKill: type=${data.notifyType}")
         return true
-    }
-
-    private fun saveApplicationState(context: Context) {
-        try {
-            sharedPrefs.edit().apply {
-                putBoolean("developer_options", developerOptionsEnabled)
-                putBoolean("usb_debugging", usbAdbEnabled)
-                putBoolean("wireless_debugging", wirelessAdbEnabled)
-                putBoolean("usb_install", usbInstallEnabled)
-                putBoolean("usb_security", usbSecurityEnabled)
-                apply()
-            }
-            Log.d(TAG, "Application state saved")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to save state", e)
-        }
     }
 
     override fun onCleared() {

@@ -21,7 +21,7 @@ fun rememberBlurBackdrop(enableBlur: Boolean): LayerBackdrop? {
     return rememberLayerBackdrop(backgroundColor = surfaceColor)
 }
 
-/** 标准（贴底全宽）底栏的毛玻璃包装 */
+/** 顶栏的毛玻璃包装；没有采样层时退化为普通容器，由内部组件自身的底色兜底 */
 @Composable
 fun BlurredBar(
     backdrop: LayerBackdrop?,
