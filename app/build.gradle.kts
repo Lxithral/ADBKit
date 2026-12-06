@@ -24,6 +24,7 @@ plugins {
 android {
     namespace = "com.lxithral.adbtools"
     compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.lxithral.adbtools"
@@ -70,6 +71,9 @@ kotlin {
     }
 }
 
+// miuix 0.9.5 已发布到 Maven Central（此前走 JitPack）；同一版本号覆盖 UI/偏好/图标/材质/模糊五个模块
+val miuixVersion = "0.9.5-rc04"
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -79,10 +83,14 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0-alpha11")
     
     // MIUIX Dependencies
-    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.4")
+    // 0.9.5 起：miuix-icons 被 miuix-icons-symbol 取代；材质效果（edgeStroke 等）移入 miuix-material；
+    // miuix-glass 是 OS4 玻璃材质的官方移植（GlassNavigationBar 等）
+    implementation("top.yukonga.miuix.kmp:miuix-ui-android:$miuixVersion")
+    implementation("top.yukonga.miuix.kmp:miuix-preference-android:$miuixVersion")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:$miuixVersion")
+    implementation("top.yukonga.miuix.kmp:miuix-material-android:$miuixVersion")
+    implementation("top.yukonga.miuix.kmp:miuix-blur-android:$miuixVersion")
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:$miuixVersion")
 
     // libsu for Root
     implementation("com.github.topjohnwu.libsu:core:6.0.0")

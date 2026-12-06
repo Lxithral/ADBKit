@@ -26,15 +26,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.lxithral.adbtools.R
 import com.lxithral.adbtools.logic.FixedAdbPort
+import com.lxithral.adbtools.ui.component.BlurredBar
 import com.lxithral.adbtools.ui.component.rememberBlurBackdrop
 import com.lxithral.adbtools.ui.navigation.BottomBarSlot
 import com.lxithral.adbtools.ui.theme.ThemeState
 
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -46,27 +50,25 @@ fun AdbScreen(viewModel: AdbViewModel) {
     val topAppBarState = rememberTopAppBarState()
     val scrollBehavior = MiuixScrollBehavior(topAppBarState)
 
-    // 玻璃采样层（指南 00 §9.1）：blurBackdrop 供标准栏毛玻璃用，backdrop 供液态玻璃折射用
-    val surfaceColor = MiuixTheme.colorScheme.surface
-    val blurBackdrop = rememberBlurBackdrop(enableBlur = true)
-    val backdrop = rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
-    val liquidGlassActive = ThemeState.bottomBarStyle == ThemeState.BOTTOM_BAR_LIQUID_GLASS &&
-        isRuntimeShaderSupported()
+    // 单一采样层（对齐官方 example AppContent）：整页内容 Box 挂 layerBackdrop，
+    // 顶栏/底栏/弹窗/下拉全部从这一层采样；不支持 RuntimeShader 时为 null，自动退化为不透明。
+    val backdrop = rememberBlurBackdrop(enableBlur = true)
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = if (pagerState.currentPage == 0) "ADBKit" else "设置",
-                largeTitle = if (pagerState.currentPage == 0) "ADBKit" else "设置",
-                scrollBehavior = scrollBehavior
-            )
+            // 指南 00 §4：顶栏放在 BlurredBar 内做毛玻璃，模糊生效时自身透明、否则保持 surface。
+            // 采样源 blurBackdrop 记录的是内容 Box（全屏），顶栏悬浮其上、内容从其下方滚过。
+            BlurredBar(backdrop, blurActive = true) {
+                TopAppBar(
+                    title = if (pagerState.currentPage == 0) "ADBKit" else "设置",
+                    largeTitle = if (pagerState.currentPage == 0) "ADBKit" else "设置",
+                    color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
+                    scrollBehavior = scrollBehavior
+                )
+            }
         },
         bottomBar = {
             BottomBarSlot(
-                blurBackdrop = blurBackdrop,
                 backdrop = backdrop,
                 pagerState = pagerState,
             )
@@ -74,18 +76,18 @@ fun AdbScreen(viewModel: AdbViewModel) {
         contentWindowInsets = WindowInsets.navigationBars
     ) { padding ->
         Box(
-            modifier = if (blurBackdrop != null) Modifier.layerBackdrop(blurBackdrop) else Modifier
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
         ) {
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (liquidGlassActive) Modifier.layerBackdrop(backdrop) else Modifier),
+                modifier = Modifier.fillMaxSize(),
                 beyondViewportPageCount = 1
             ) { page ->
                 when (page) {
-                    0 -> HomeContent(viewModel, padding, scrollBehavior)
-                    1 -> SettingsContent(viewModel, padding, scrollBehavior)
+                    0 -> HomeContent(viewModel, padding, scrollBehavior, backdrop)
+                    1 -> SettingsContent(viewModel, padding, scrollBehavior, backdrop)
                 }
             }
         }
@@ -93,7 +95,12 @@ fun AdbScreen(viewModel: AdbViewModel) {
 }
 
 @Composable
-fun HomeContent(viewModel: AdbViewModel, padding: PaddingValues, scrollBehavior: ScrollBehavior) {
+fun HomeContent(
+    viewModel: AdbViewModel,
+    padding: PaddingValues,
+    scrollBehavior: ScrollBehavior,
+    backdrop: Backdrop?,
+) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -274,20 +281,22 @@ fun HomeContent(viewModel: AdbViewModel, padding: PaddingValues, scrollBehavior:
                     },
                 )
             }
-            OverlayDialog(
+            GlassDialog(
                 title = "自定义端口",
                 summary = "范围 1024-65535；固定端口开启时保存会立即重启 adbd 生效",
                 show = showPortDialog,
-                onDismissRequest = { showPortDialog = false }
+                onDismissRequest = { showPortDialog = false },
+                backdrop = backdrop,
             ) {
                 var errorText by remember { mutableStateOf<String?>(null) }
-                TextField(
+                GlassTextField(
                     value = portInput,
                     onValueChange = { v ->
                         if (v.length <= 5 && v.all { it.isDigit() }) portInput = v
                         errorText = null
                     },
                     label = "端口号",
+                    useLabelAsPlaceholder = true,
                     maxLines = 1,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier
@@ -304,16 +313,15 @@ fun HomeContent(viewModel: AdbViewModel, padding: PaddingValues, scrollBehavior:
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    TextButton(
-                        text = "取消",
+                    GlassDialogButton(
                         onClick = { showPortDialog = false },
                         modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(20.dp))
-                    TextButton(
-                        text = "保存",
+                    ) {
+                        Text("取消", style = MiuixTheme.textStyles.button)
+                    }
+                    GlassDialogButton(
                         onClick = {
                             val port = portInput.toIntOrNull()
                             if (port == null || !FixedAdbPort.isValidPort(port)) {
@@ -323,9 +331,11 @@ fun HomeContent(viewModel: AdbViewModel, padding: PaddingValues, scrollBehavior:
                                 showPortDialog = false
                             }
                         },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        role = GlassDialogButtonRole.Primary,
                         modifier = Modifier.weight(1f),
-                    )
+                    ) {
+                        Text("确认", style = MiuixTheme.textStyles.button)
+                    }
                 }
             }
         }
@@ -365,7 +375,12 @@ fun HomeContent(viewModel: AdbViewModel, padding: PaddingValues, scrollBehavior:
 }
 
 @Composable
-fun SettingsContent(viewModel: AdbViewModel, padding: PaddingValues, scrollBehavior: ScrollBehavior) {
+fun SettingsContent(
+    viewModel: AdbViewModel,
+    padding: PaddingValues,
+    scrollBehavior: ScrollBehavior,
+    backdrop: Backdrop?,
+) {
     val context = LocalContext.current
     LazyColumn(
         modifier = Modifier
@@ -380,17 +395,12 @@ fun SettingsContent(viewModel: AdbViewModel, padding: PaddingValues, scrollBehav
         item {
             SmallTitle(text = "外观")
             Card(modifier = Modifier.padding(horizontal = 12.dp)) {
-                OverlayDropdownPreference(
+                GlassDropdownPreference(
                     title = "主题",
                     items = listOf("跟随系统", "浅色", "深色"),
                     selectedIndex = ThemeState.themeMode,
-                    onSelectedIndexChange = { ThemeState.setThemeMode(it) }
-                )
-                OverlayDropdownPreference(
-                    title = "底栏形态",
-                    items = listOf("标准", "悬浮", "液态玻璃"),
-                    selectedIndex = ThemeState.bottomBarStyle,
-                    onSelectedIndexChange = { ThemeState.setBottomBarStyle(it) }
+                    onSelectedIndexChange = { ThemeState.setThemeMode(it) },
+                    backdrop = backdrop,
                 )
             }
         }

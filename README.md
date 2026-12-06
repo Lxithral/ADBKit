@@ -17,7 +17,7 @@
 ## 界面
 
 - MIUI 风格 UI（[miuix](https://github.com/compose-miuix-ui/miuix) 组件库）：大标题折叠顶栏、圆角卡片、MIUI 风格设置项
-- 底部栏三形态：标准 / 悬浮胶囊 / 液态玻璃（边缘折射透镜），设置内即时切换
+- 底部栏：液态玻璃胶囊（miuix `GlassNavigationBar`），随内容收窄居中，仅保留主题切换
 - 主题：跟随系统 / 浅色 / 深色，状态栏图标随深浅色自动适配
 
 ## 特性
@@ -37,6 +37,12 @@
 从 [Releases](../../releases) 下载 APK 安装。
 
 ## 更新日志
+
+### 未发布
+
+- 变更：底部栏固定为液态玻璃形态，移除标准栏 / 悬浮胶囊两套形态及「显示底栏」「使用悬浮底栏」「悬浮底栏样式」「悬浮底栏位置」设置项，外观设置只保留主题
+- 修复：底栏页签切换时小胶囊指示器抽搐——按下态与选中高亮共用同一指示器，松手瞬间先退回旧页签再滑向新页签
+- 工程：MIUIX 升级至 0.9.5-rc04（改从 Maven Central 拉取，`miuix-icons` → `miuix-icons-symbol`，新增 `miuix-material` / `miuix-glass`），删除自研 `FloatingBottomBar` 与 `liquid/` RuntimeShader 组件
 
 ### 1.1.0
 

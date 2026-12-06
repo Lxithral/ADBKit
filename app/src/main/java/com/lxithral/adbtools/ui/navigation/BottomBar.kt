@@ -1,119 +1,86 @@
 package com.lxithral.adbtools.ui.navigation
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.lxithral.adbtools.ui.component.BlurredBar
-import com.lxithral.adbtools.ui.component.FloatingBottomBar
-import com.lxithral.adbtools.ui.component.FloatingBottomBarItem
-import com.lxithral.adbtools.ui.theme.ThemeState
-import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
-import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Home
-import top.yukonga.miuix.kmp.icon.extended.Settings
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import kotlinx.coroutines.launch
 
-private data class BottomBarItem(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private data class BottomBarItem(val label: String, val icon: ImageVector)
 
+// 0.9.5 起图标模块为 miuix-icons-symbol（可变字重）。这里用 toImageVector() 在当前字重下落成静态矢量。
 private val bottomBarItems = listOf(
-    BottomBarItem("主页", MiuixIcons.Home),
-    BottomBarItem("设置", MiuixIcons.Settings),
+    BottomBarItem("主页", MiuixIcons.Symbol.HomeScreen.toImageVector()),
+    BottomBarItem("设置", MiuixIcons.Symbol.Settings.toImageVector()),
 )
 
-/**
- * 三形态底栏（指南 00 §6 / 03 §2）：
- * STANDARD = 贴底全宽 miuix NavigationBar（模糊开启时包毛玻璃）；
- * FLOATING = 悬浮胶囊（不透明 surfaceContainer + 主色 15% 指示器）；
- * LIQUID_GLASS = 液态玻璃胶囊（drawBackdrop 折射透镜）。
- */
-@Composable
-fun BottomBar(
-    blurBackdrop: LayerBackdrop?,
-    backdrop: Backdrop,
-    pagerState: PagerState,
-    modifier: Modifier = Modifier,
-) {
-    val scope = rememberCoroutineScope()
-    when (ThemeState.bottomBarStyle) {
-        ThemeState.BOTTOM_BAR_STANDARD -> {
-            BlurredBar(blurBackdrop, blurActive = true) {
-                NavigationBar(
-                    modifier = modifier.fillMaxWidth(),
-                    color = if (blurBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                ) {
-                    bottomBarItems.forEachIndexed { index, item ->
-                        NavigationBarItem(
-                            modifier = Modifier.weight(1f),
-                            selected = pagerState.currentPage == index,
-                            onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                            icon = item.icon,
-                            label = item.label,
-                        )
-                    }
-                }
-            }
-        }
-
-        ThemeState.BOTTOM_BAR_FLOATING, ThemeState.BOTTOM_BAR_LIQUID_GLASS -> {
-            val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
-            FloatingBottomBar(
-                modifier = modifier.padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
-                selectedIndex = pagerState.currentPage,
-                onSelected = { scope.launch { pagerState.animateScrollToPage(it) } },
-                backdrop = backdrop,
-                tabsCount = bottomBarItems.size,
-                // ★ 关键开关：液态玻璃 = 折射透镜；设备不支持 RuntimeShader 时优雅降级为不透明胶囊
-                isBlurEnabled = ThemeState.bottomBarStyle == ThemeState.BOTTOM_BAR_LIQUID_GLASS &&
-                    isRuntimeShaderSupported(),
-            ) { activateTab ->
-                bottomBarItems.forEachIndexed { index, item ->
-                    FloatingBottomBarItem(
-                        selected = pagerState.currentPage == index,
-                        onClick = { activateTab(index) },
-                        modifier = Modifier.defaultMinSize(minWidth = 76.dp),
-                    ) {
-                        Icon(item.icon, contentDescription = item.label)
-                        Text(item.label, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
+private val glassNavigationItems = bottomBarItems.map {
+    GlassNavigationItem(icon = it.icon, label = it.label)
 }
 
-/** Scaffold bottomBar 槽位装配：悬浮胶囊底栏必须整体水平居中（指南 00 §6.1） */
+/** 玻璃底栏每项的目标宽度，用于把胶囊收紧到内容尺度 */
+private val GLASS_NAVIGATION_ITEM_WIDTH = 80.dp
+
+/**
+ * 底栏：固定为液态玻璃形态，无开关、无标准栏兜底。
+ * 官方 example 的玻璃底栏是 fillMaxWidth + 24dp 边距（5 个 tab 时每项约 73dp），
+ * 本项目只有 2 个 tab，全宽会把两项拉成半屏，因此按每项 80dp 收紧并居中。
+ * 模糊采样自内容层唯一的 layerBackdrop，不支持 RuntimeShader 时自动退化为不透明。
+ */
 @Composable
 fun BottomBarSlot(
-    blurBackdrop: LayerBackdrop?,
-    backdrop: Backdrop,
+    backdrop: LayerBackdrop?,
     pagerState: PagerState,
 ) {
-    Box(modifier = Modifier.fillMaxWidth()) {
-        BottomBar(
-            blurBackdrop = blurBackdrop,
-            backdrop = backdrop,
-            pagerState = pagerState,
-            modifier = Modifier.align(Alignment.BottomCenter),
+    val scope = rememberCoroutineScope()
+    val blurActive = backdrop != null && isRuntimeShaderSupported()
+
+    // 选中项本地先行、pager 跟随：GlassNavigationBar 的按下态和高亮共用同一个指示器，
+    // 若只读 pagerState.currentPage，松手瞬间会先弹回旧项、再滑向新项（抽搐一下）。
+    // 点击时立刻改 selectedIndex，pager 的滚动结果只用于纠正（手势滑动、动画被打断）。
+    var selectedIndex by remember { mutableIntStateOf(pagerState.currentPage) }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { selectedIndex = it }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        GlassNavigationBar(
+            items = glassNavigationItems,
+            selectedIndex = selectedIndex,
+            onSelect = { index ->
+                selectedIndex = index
+                scope.launch { pagerState.animateScrollToPage(index) }
+            },
+            backdrop = if (blurActive) backdrop else null,
+            modifier = Modifier.widthIn(
+                max = GLASS_NAVIGATION_ITEM_WIDTH * glassNavigationItems.size,
+            ),
         )
     }
 }

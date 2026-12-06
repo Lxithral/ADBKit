@@ -9,32 +9,40 @@ import androidx.compose.runtime.mutableIntStateOf
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 
 /**
- * 全部外观设置的唯一状态源：
- * 深浅色 / 底栏形态，全部持久化、全部即时生效。
- * 模糊固定开启（设备支持 RuntimeShader 即生效，不支持自动降级）。
+ * 外观设置的唯一状态源：深浅色，持久化 + 即时生效。
+ * 底栏固定为液态玻璃形态（无开关），因此不再有底栏相关的偏好项。
  */
 object ThemeState {
-
-    // 底栏形态（指南 00 §6.4：标准 / 悬浮 / 液态玻璃）
-    const val BOTTOM_BAR_STANDARD = 0
-    const val BOTTOM_BAR_FLOATING = 1
-    const val BOTTOM_BAR_LIQUID_GLASS = 2
 
     private const val PREFS_NAME = "adb_prefs"
 
     private lateinit var themeModeState: MutableIntState
-    private lateinit var bottomBarStyleState: MutableIntState
 
     val themeMode: Int get() = themeModeState.intValue // 0 跟随系统 1 浅色 2 深色
-    val bottomBarStyle: Int get() = bottomBarStyleState.intValue
 
     private var prefs: SharedPreferences? = null
+
+    // 旧版底栏相关键，初始化时清掉，避免残留
+    private val LEGACY_BOTTOM_BAR_KEYS = listOf(
+        "bottom_bar_style",
+        "show_navigation_bar",
+        "use_floating_navigation_bar",
+        "floating_navigation_bar_style",
+        "navigation_bar_mode",
+        "floating_navigation_bar_position",
+    )
 
     fun init(context: Context) {
         val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = p
+
         themeModeState = mutableIntStateOf(p.getInt("theme_mode", 0))
-        bottomBarStyleState = mutableIntStateOf(p.getInt("bottom_bar_style", BOTTOM_BAR_STANDARD))
+
+        if (LEGACY_BOTTOM_BAR_KEYS.any { p.contains(it) }) {
+            p.edit().apply {
+                LEGACY_BOTTOM_BAR_KEYS.forEach { remove(it) }
+            }.apply()
+        }
     }
 
     private fun edit(block: (SharedPreferences.Editor) -> Unit) {
@@ -46,11 +54,6 @@ object ThemeState {
     fun setThemeMode(mode: Int) {
         themeModeState.intValue = mode
         edit { it.putInt("theme_mode", mode) }
-    }
-
-    fun setBottomBarStyle(style: Int) {
-        bottomBarStyleState.intValue = style
-        edit { it.putInt("bottom_bar_style", style) }
     }
 
     /** 主题模式 → miuix ColorSchemeMode */
