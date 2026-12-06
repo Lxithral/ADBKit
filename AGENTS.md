@@ -30,3 +30,9 @@ ADBKit：单模块 Android 应用（`:app`，namespace `com.lxithral.adbtools`�
 - 项目路径含中文，依赖 `gradle.properties` 里 `android.overridePathCheck=true`，勿删。
 - 版本号手动维护：`app/build.gradle.kts` 的 `versionCode`/`versionName`，发版惯例是 `chore(release): vX.Y.Z` 提交 + README 更新日志同步。
 - `work/` 目录是图标等临时工作文件，与构建无关。
+
+## REA 工具位置（全局约定）
+
+用户提到用rea的时候是用这里面的：`D:\AAA_TOOLS\rea`（REA / Reverse Engineer Anything v6.7.0）。
+命令行入口：`D:\AAA_TOOLS\rea\rea-src\scripts\rea.mjs`，用 `D:\AAA_TOOLS\rea\node\node.exe` 运行。
+
