@@ -3,10 +3,13 @@
     <style name="Theme.ADBTools" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:windowTranslucentStatus">true</item>
         <item name="android:windowTranslucentNavigation">true</item>
+        <!-- 固定窗口底色：DeviceDefault 的 windowBackground 会被系统 Monet 取色染色，
+             启动首帧与软键盘弹出后的空隙都会露出壁纸色，这里钉死成与应用一致的黑/白 -->
+        <item name="android:windowBackground">@color/window_background</item>
     </style>
 
     <style name="Theme.App.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@android:color/transparent</item>
+        <item name="windowSplashScreenBackground">@color/window_background</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="postSplashScreenTheme">@style/Theme.ADBTools</item>
     </style>

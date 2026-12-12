@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 启动窗口 / 首帧窗口背景：固定色，避免设备端 Monet（壁纸取色）把启动遮罩染成壁纸色 -->
+    <color name="window_background">#FFFFFFFF</color>
+</resources>
