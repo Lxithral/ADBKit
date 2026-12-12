@@ -12,24 +12,31 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.lxithral.adbtools.R
 import com.lxithral.adbtools.logic.FixedAdbPort
-import com.lxithral.adbtools.ui.component.BlurredBar
 import com.lxithral.adbtools.ui.component.rememberBlurBackdrop
 import com.lxithral.adbtools.ui.navigation.BottomBarSlot
 import com.lxithral.adbtools.ui.theme.ThemeState
+import kotlinx.coroutines.delay
 
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -39,6 +46,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.preference.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -56,16 +64,14 @@ fun AdbScreen(viewModel: AdbViewModel) {
 
     Scaffold(
         topBar = {
-            // 指南 00 §4：顶栏放在 BlurredBar 内做毛玻璃，模糊生效时自身透明、否则保持 surface。
-            // 采样源 blurBackdrop 记录的是内容 Box（全屏），顶栏悬浮其上、内容从其下方滚过。
-            BlurredBar(backdrop, blurActive = true) {
-                TopAppBar(
-                    title = if (pagerState.currentPage == 0) "ADBKit" else "设置",
-                    largeTitle = if (pagerState.currentPage == 0) "ADBKit" else "设置",
-                    color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                    scrollBehavior = scrollBehavior
-                )
-            }
+            // 玻璃顶栏：背景带、折叠标题、按钮材质都由组件内部处理，采样源仍是内容 Box 的 backdrop；
+            // 不支持 RuntimeShader 时组件自动退化为不透明填充。
+            GlassTopAppBar(
+                title = if (pagerState.currentPage == 0) "ADBKit" else "设置",
+                backdrop = backdrop,
+                scrollBehavior = scrollBehavior,
+                progressiveBlur = true,
+            )
         },
         bottomBar = {
             BottomBarSlot(
@@ -190,7 +196,7 @@ fun HomeContent(
         item {
             SmallTitle(text = "无线调试")
             var showPortDialog by remember { mutableStateOf(false) }
-            var portInput by remember { mutableStateOf("") }
+            val portState = remember { TextFieldState() }
             Card(
                 modifier = Modifier.padding(horizontal = 12.dp)
             ) {
@@ -276,7 +282,8 @@ fun HomeContent(
                     title = "自定义端口",
                     summary = "当前端口：${viewModel.fixedPortValue}（范围 1024-65535）",
                     onClick = {
-                        portInput = viewModel.fixedPortValue.toString()
+                        // 用 TextFieldState 才能控制光标：填入当前端口并把光标放到末尾（否则光标停在最前面）
+                        portState.setTextAndPlaceCursorAtEnd(viewModel.fixedPortValue.toString())
                         showPortDialog = true
                     },
                 )
@@ -289,18 +296,31 @@ fun HomeContent(
                 backdrop = backdrop,
             ) {
                 var errorText by remember { mutableStateOf<String?>(null) }
+                val portFocusRequester = remember { FocusRequester() }
+                val keyboardController = LocalSoftwareKeyboardController.current
+
+                // 改动内容后清掉上一次的校验提示
+                LaunchedEffect(portState.text.toString()) { errorText = null }
+
+                // 弹窗打开后自动聚焦端口输入框并拉起数字键盘（等入场动画与窗口焦点就绪再抬 IME，否则可能被丢弃）
+                LaunchedEffect(showPortDialog) {
+                    if (!showPortDialog) return@LaunchedEffect
+                    delay(220)
+                    portFocusRequester.requestFocus()
+                    delay(80)
+                    keyboardController?.show()
+                }
+
                 GlassTextField(
-                    value = portInput,
-                    onValueChange = { v ->
-                        if (v.length <= 5 && v.all { it.isDigit() }) portInput = v
-                        errorText = null
-                    },
+                    state = portState,
+                    inputTransformation = PortInputTransformation,
                     label = "端口号",
                     useLabelAsPlaceholder = true,
-                    maxLines = 1,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(portFocusRequester)
                         .padding(bottom = 16.dp),
                 )
                 errorText?.let { msg ->
@@ -323,7 +343,7 @@ fun HomeContent(
                     }
                     GlassDialogButton(
                         onClick = {
-                            val port = portInput.toIntOrNull()
+                            val port = portState.text.toString().toIntOrNull()
                             if (port == null || !FixedAdbPort.isValidPort(port)) {
                                 errorText = "端口无效，范围 1024-65535"
                             } else {
@@ -555,4 +575,9 @@ private fun DebugStatCard(title: String, status: String, modifier: Modifier = Mo
             )
         }
     }
+}
+
+/** 端口输入过滤：只接受 5 位以内的纯数字，越界或含非数字的编辑整体回退 */
+private val PortInputTransformation = InputTransformation {
+    if (length > 5 || !asCharSequence().all { it in '0'..'9' }) revertAllChanges()
 }
